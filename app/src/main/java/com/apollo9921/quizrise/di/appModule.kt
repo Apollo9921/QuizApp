@@ -46,6 +46,7 @@ import com.apollo9921.quizrise.domain.usecase.PostUserUseCase
 import com.apollo9921.quizrise.domain.usecase.PostUserAndResultsUseCase
 import com.apollo9921.quizrise.domain.usecase.PostUserAnonymouslyUseCase
 import com.apollo9921.quizrise.domain.usecase.SaveQuizUseCase
+import com.apollo9921.quizrise.domain.usecase.UpdateLivesUseCase
 import com.apollo9921.quizrise.domain.usecase.UpdateNameUseCase
 import com.apollo9921.quizrise.domain.usecase.UpdatePasswordByLinkUseCase
 import com.apollo9921.quizrise.domain.usecase.UpdateStreakUseCase
@@ -165,4 +166,5 @@ val useCaseModule = module {
     factory { GetMyCategoryRankUseCase(get(), get()) }
     factory { NetworkObserver(androidContext()) }
     factory { UpdateStreakUseCase(get()) }
+    factory { UpdateLivesUseCase(get()) }
 }
