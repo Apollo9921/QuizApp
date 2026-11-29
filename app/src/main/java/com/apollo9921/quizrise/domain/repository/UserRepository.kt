@@ -23,4 +23,5 @@ interface UserRepository {
     suspend fun getMyCategoryRank(selectedCategory: String, currentUserCorrectAnswers: Int, onSuccess: (Int) -> Unit, onFailure: (Exception) -> Unit)
     suspend fun updateStreak(currentStreak: Int, currentLives: Int, lastLoginDate: Long, name: String) : Result<Unit>
     suspend fun postStreak(currentStreak: Int, currentLives: Int, lastLoginDate: Long, name: String) : AppResult<Unit>
+    suspend fun updateLives(user: User) : AppResult<Unit>
 }

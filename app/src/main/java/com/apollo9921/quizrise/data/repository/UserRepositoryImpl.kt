@@ -511,4 +511,16 @@ class UserRepositoryImpl(
             }
         }
     }
+
+    override suspend fun updateLives(user: User): AppResult<Unit> {
+        return withContext(ioDispatcher) {
+            try {
+                userDAO.updateLives(user.currentLives, user.name)
+                postStreak(user.currentStreak, user.currentLives, user.lastLoginDate, user.name)
+                AppResult.Success(Unit)
+            } catch (_: Exception) {
+               AppResult.Error(AppError.Unknown)
+            }
+        }
+    }
 }
