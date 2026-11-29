@@ -41,15 +41,14 @@ class UpdateStreakUseCase(
             }
 
             daysBetween > 1L -> {
-                val resetLives = 0
                 repository.updateStreak(
                     currentStreak = 1,
-                    currentLives = resetLives,
+                    currentLives = user.currentLives,
                     lastLoginDate = currentTimeMillis,
                     name = user.name
                 )
 
-                Pair(1, resetLives)
+                Pair(1, user.currentLives)
             }
 
             else -> {
