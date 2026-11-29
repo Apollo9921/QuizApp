@@ -158,4 +158,10 @@
     <string name="use_life">"Queres usar 1 Vida para tentar outra vez?" — Consome 1 coração e permite escolher outra resposta.</string>
     <string name="got_it">Entendi!</string>
     <string name="consecutive_days">%1$d dias consecutivos</string>
+    <string name="one_live_available">1 vida disponível</string>
+    <string name="more_lives_available">%1$d vidas disponíveis</string>
+    <string name="second_chance">Eureka! Segunda Oportunidade</string>
+    <string name="second_chance_description">Queres usar 1 Vida para tentar outra vez nesta pergunta sem perderes a tua pontuação?</string>
+    <string name="use_life_option1">Usar 1 Vida e Tentar de Novo</string>
+    <string name="use_life_option2">Continuar</string>
 </resources>

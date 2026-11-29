@@ -170,4 +170,10 @@
     <string name="use_life">"Do you want to use 1 Life to try again?" — Consumes 1 heart and allows you to choose a different answer.</string>
     <string name="got_it">Got it!</string>
     <string name="consecutive_days">%1$d consecutive days</string>
+    <string name="one_live_available">1 live available</string>
+    <string name="more_lives_available">%1$d lives available</string>
+    <string name="second_chance">Eureka! Second Chance</string>
+    <string name="second_chance_description">Do you want to use 1 Life to try again this question without losing your score?</string>
+    <string name="use_life_option1">Use 1 Life and Try Again</string>
+    <string name="use_life_option2">Continue</string>
 </resources>
