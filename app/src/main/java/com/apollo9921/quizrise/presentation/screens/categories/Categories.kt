@@ -73,6 +73,10 @@ fun CategoriesRoute(
         R.drawable.sports
     )
 
+    LaunchedEffect(Unit) {
+        viewModel.fetchStreakAndLives()
+    }
+
     CategoriesScreen(
         navHostController = navHostController,
         streakUIState = streakUIState,

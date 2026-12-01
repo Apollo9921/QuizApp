@@ -44,4 +44,20 @@ class CategoriesViewModel(
             }
         }
     }
+
+    fun fetchStreakAndLives() {
+        viewModelScope.launch {
+            try {
+                val result = fetchUserUseCase.invoke()
+                result.onSuccess { user ->
+                    _streakUIState.value = StreakUIState.Success(
+                        streak = user.currentStreak,
+                        lives = user.currentLives
+                    )
+                }
+            } catch (_: Exception) {
+                _streakUIState.value = StreakUIState.Error(R.string.unexpected_error)
+            }
+        }
+    }
 }
