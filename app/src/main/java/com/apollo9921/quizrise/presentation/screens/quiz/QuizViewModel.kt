@@ -13,6 +13,7 @@ import com.apollo9921.quizrise.domain.usecase.FetchUserUseCase
 import com.apollo9921.quizrise.domain.usecase.FormatQuizUseCase
 import com.apollo9921.quizrise.domain.usecase.GetQuizUseCase
 import com.apollo9921.quizrise.domain.usecase.PostSessionUseCase
+import com.apollo9921.quizrise.domain.usecase.UpdateLivesUseCase
 import com.apollo9921.quizrise.domain.usecase.UpdateUserSessionUseCase
 import com.apollo9921.quizrise.presentation.navigation.Destination
 import kotlinx.coroutines.Job
@@ -27,6 +28,7 @@ class QuizViewModel(
     private val fetchUserUseCase: FetchUserUseCase,
     private val postSessionUseCase: PostSessionUseCase,
     private val updateUserSessionUseCase: UpdateUserSessionUseCase,
+    private val updateLivesUseCase: UpdateLivesUseCase,
     private val googleAuthService: GoogleAuthService,
     private val authRepository: AuthRepository,
     val category: String,
@@ -212,7 +214,11 @@ class QuizViewModel(
     fun useLife() {
         viewModelScope.launch {
             val currentState = _uiState.value as? UIState.Success ?: return@launch
-            //TODO CALL ROOM FOR UPDATE NUMBER OF LIVES
+            val userResult = fetchUserUseCase.invoke()
+            if (userResult.isSuccess) {
+                val user = userResult.getOrThrow()
+                updateLivesUseCase.invoke(user)
+            }
             _uiState.value = currentState.copy(
                 availableLives = currentState.availableLives - 1,
                 hasUsedLifeInCurrentQuiz = true,
