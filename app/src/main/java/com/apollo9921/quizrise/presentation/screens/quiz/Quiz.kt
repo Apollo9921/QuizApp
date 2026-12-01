@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 import com.apollo9921.quizrise.R
+import com.apollo9921.quizrise.presentation.components.EurekaSecondChanceBottomSheet
 import com.apollo9921.quizrise.presentation.components.GuestLimitBottomSheet
 import com.apollo9921.quizrise.presentation.navigation.Destination
 
@@ -61,6 +62,17 @@ fun StartQuizRoute(
             viewModel.handleIncorrectAnswer(wrongAnswer, answer)
         }
     }
+    val showModalLivesBottomSheet = remember { { viewModel.showModalLivesBottomSheet() } }
+    val useLife = remember { { viewModel.useLife() } }
+    val handleSkip = remember {
+        { currentPage: Int, userAnswer: String ->
+            viewModel.handleSkip(
+                currentPage,
+                userAnswer,
+                navHostController
+            )
+        }
+    }
     val retry = remember { { viewModel.getQuiz() } }
     val goBack = remember { { navHostController.navigateUp() } }
     val signInByGoogle = remember { { viewModel.startSignInByGoogle(navHostController) } }
@@ -72,6 +84,9 @@ fun StartQuizRoute(
         quizState,
         correctAnswer,
         incorrectAnswer,
+        showModalLivesBottomSheet,
+        useLife,
+        handleSkip,
         retry,
         goBack,
         signInByGoogle,
@@ -87,6 +102,9 @@ private fun StartQuiz(
     quizState: QuizViewModel.QuizState,
     correctAnswer: (Int) -> Unit,
     incorrectAnswer: (Int) -> Unit,
+    showModalLivesBottomSheet: () -> Unit,
+    useLife: () -> Unit,
+    handleSkip: (Int, String) -> Unit,
     retry: () -> Unit,
     goBack: () -> Boolean,
     signInByGoogle: () -> Unit,
@@ -130,7 +148,11 @@ private fun StartQuiz(
 
                 is QuizViewModel.UIState.Success -> {
                     ShowQuiz(
+                        uiState = uiState,
                         data = uiState.quiz,
+                        showModalLivesBottomSheet = showModalLivesBottomSheet,
+                        handleSkip = handleSkip,
+                        useLife = useLife,
                         correctAnswer = correctAnswer,
                         incorrectAnswer = incorrectAnswer,
                         quizState = quizState,
@@ -145,23 +167,55 @@ private fun StartQuiz(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ShowQuiz(
+    uiState: QuizViewModel.UIState.Success,
     data: List<TranslatedQuizResult>,
+    showModalLivesBottomSheet: () -> Unit,
     correctAnswer: (Int) -> Unit,
     incorrectAnswer: (Int) -> Unit,
     quizState: QuizViewModel.QuizState,
-    incorrectAnswerWithCorrectAnswer: (TranslatedQuizResult, String) -> Unit
+    incorrectAnswerWithCorrectAnswer: (TranslatedQuizResult, String) -> Unit,
+    handleSkip: (Int, String) -> Unit,
+    useLife: () -> Unit,
 ) {
     val state = rememberPagerState(pageCount = { data.size })
     val coroutineScope = rememberCoroutineScope()
+    val userAnswer = remember { mutableStateOf("") }
+    val incorrectAnswerByUser = remember { mutableStateOf("") }
+
+    val moveNextQuestion = {
+        val currentPage = state.currentPage
+        if (currentPage < data.size - 1) {
+            coroutineScope.launch {
+                state.animateScrollToPage(currentPage + 1)
+            }
+        }
+    }
+
+    if (uiState.showLivesModalBottomSheet) {
+        EurekaSecondChanceBottomSheet(
+            isVisible = true,
+            availableLives = uiState.availableLives,
+            onUseLifeClick = {
+                useLife()
+                incorrectAnswerByUser.value = userAnswer.value
+            },
+            onContinueClick = {
+                handleSkip(state.currentPage, userAnswer.value)
+                moveNextQuestion()
+            },
+            onDismissRequest = {
+                handleSkip(state.currentPage, userAnswer.value)
+                moveNextQuestion()
+            }
+        )
+    }
 
     LaunchedEffect(quizState.progress) {
         if (quizState.progress == 0) {
             val currentPage = state.currentPage
-            if (currentPage < data.size - 1) {
-                state.animateScrollToPage(currentPage + 1)
-            }
             incorrectAnswerWithCorrectAnswer(data[currentPage], "")
             incorrectAnswer(currentPage)
+            moveNextQuestion()
         }
     }
 
@@ -179,10 +233,18 @@ private fun ShowQuiz(
                 .widthIn(max = maxLayoutWidth)
                 .fillMaxSize()
         ) { pageNumber ->
+            LaunchedEffect(pageNumber) {
+                incorrectAnswerByUser.value = ""
+            }
+
             val currentQuestion = data[pageNumber]
-            val options = remember(currentQuestion.question) {
+            val options = remember(currentQuestion.question, incorrectAnswerByUser.value) {
                 val list = currentQuestion.incorrectAnswers.toMutableList()
                 list.add(currentQuestion.correctAnswer)
+
+                if (incorrectAnswerByUser.value.isNotEmpty()) {
+                    list.remove(incorrectAnswerByUser.value)
+                }
                 list.shuffled()
             }
 
@@ -195,7 +257,11 @@ private fun ShowQuiz(
             ) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.08f)),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surface.copy(
+                            alpha = 0.08f
+                        )
+                    ),
                     shape = RoundedCornerShape(24.dp)
                 ) {
                     Text(
@@ -223,7 +289,10 @@ private fun ShowQuiz(
 
                     Card(
                         shape = RoundedCornerShape(20.dp),
-                        border = BorderStroke(width = 1.dp, color = MaterialTheme.colorScheme.surface.copy(alpha = 0.15f)),
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.15f)
+                        ),
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.06f)
                         ),
@@ -232,16 +301,23 @@ private fun ShowQuiz(
                             .padding(vertical = 6.dp)
                             .clip(RoundedCornerShape(20.dp))
                             .clickable {
+                                userAnswer.value = answer
                                 val currentPage = state.currentPage
                                 coroutineScope.launch {
-                                    if (currentPage < data.size - 1) {
-                                        state.animateScrollToPage(currentPage + 1)
-                                    }
                                     if (answer == currentQuestion.correctAnswer) {
                                         correctAnswer(currentPage)
+                                        moveNextQuestion()
                                     } else {
-                                        incorrectAnswerWithCorrectAnswer(data[currentPage], answer)
-                                        incorrectAnswer(currentPage)
+                                        if (uiState.availableLives > 0 && !uiState.hasUsedLifeInCurrentQuiz) {
+                                            showModalLivesBottomSheet()
+                                        } else {
+                                            incorrectAnswerWithCorrectAnswer(
+                                                data[currentPage],
+                                                answer
+                                            )
+                                            incorrectAnswer(currentPage)
+                                            moveNextQuestion()
+                                        }
                                     }
                                 }
                             }
