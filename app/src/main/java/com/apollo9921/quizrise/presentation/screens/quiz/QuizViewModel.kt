@@ -13,6 +13,7 @@ import com.apollo9921.quizrise.domain.usecase.FetchUserUseCase
 import com.apollo9921.quizrise.domain.usecase.FormatQuizUseCase
 import com.apollo9921.quizrise.domain.usecase.GetQuizUseCase
 import com.apollo9921.quizrise.domain.usecase.PostSessionUseCase
+import com.apollo9921.quizrise.domain.usecase.UpdateLivesUseCase
 import com.apollo9921.quizrise.domain.usecase.UpdateUserSessionUseCase
 import com.apollo9921.quizrise.presentation.navigation.Destination
 import kotlinx.coroutines.Job
@@ -27,6 +28,7 @@ class QuizViewModel(
     private val fetchUserUseCase: FetchUserUseCase,
     private val postSessionUseCase: PostSessionUseCase,
     private val updateUserSessionUseCase: UpdateUserSessionUseCase,
+    private val updateLivesUseCase: UpdateLivesUseCase,
     private val googleAuthService: GoogleAuthService,
     private val authRepository: AuthRepository,
     val category: String,
@@ -55,7 +57,13 @@ class QuizViewModel(
 
     sealed class UIState {
         data object Loading : UIState()
-        data class Success(val quiz: List<TranslatedQuizResult>) : UIState()
+        data class Success(
+            val quiz: List<TranslatedQuizResult>,
+            var availableLives: Int = 0,
+            var hasUsedLifeInCurrentQuiz: Boolean = false,
+            var showLivesModalBottomSheet: Boolean = false
+        ) : UIState()
+
         data class Error(val errorMessage: Int, val showToast: Boolean = false) : UIState()
     }
 
@@ -112,12 +120,16 @@ class QuizViewModel(
                         if (result.data.isEmpty()) {
                             val newSession = postSessionUseCase.invoke()
                             if (newSession is AppResult.Success) {
-                                val result = updateUserSessionUseCase.invoke(newSession.data.id, userResult.getOrThrow())
+                                val result = updateUserSessionUseCase.invoke(
+                                    newSession.data.id,
+                                    userResult.getOrThrow()
+                                )
                                 if (result is AppResult.Error) {
                                     _uiState.value = UIState.Error(R.string.unexpected_error)
                                     return@launch
                                 } else {
-                                    _quizState.value = _quizState.value.copy(session = newSession.data.id)
+                                    _quizState.value =
+                                        _quizState.value.copy(session = newSession.data.id)
                                     getQuiz()
                                     return@launch
                                 }
@@ -131,7 +143,12 @@ class QuizViewModel(
                             }
                             val translatedQuiz = formatQuizUseCase.invoke(result.data)
                             if (translatedQuiz is AppResult.Success) {
-                                _uiState.value = UIState.Success(translatedQuiz.data)
+                                val availableLives = userResult.getOrThrow().currentLives
+                                _uiState.value = UIState.Success(
+                                    quiz = translatedQuiz.data,
+                                    availableLives = availableLives,
+                                    hasUsedLifeInCurrentQuiz = false
+                                )
                                 timing()
                             } else {
                                 _uiState.value = UIState.Error(R.string.unexpected_error)
@@ -146,7 +163,7 @@ class QuizViewModel(
         }
     }
 
-    fun timing() {
+    private fun timing() {
         timerJob?.cancel()
         timerJob = viewModelScope.launch {
             _quizState.value = _quizState.value.copy(progress = 25)
@@ -176,6 +193,50 @@ class QuizViewModel(
             )
             checkCurrentPage(currentPage, navHostController)
             timing()
+        }
+    }
+
+    fun showModalLivesBottomSheet() {
+        viewModelScope.launch {
+            timerJob?.cancel()
+            val availableLives = (_uiState.value as UIState.Success).availableLives
+            if (availableLives > 0) {
+                val hasUsedLifeInCurrentQuiz =
+                    (_uiState.value as UIState.Success).hasUsedLifeInCurrentQuiz
+                if (!hasUsedLifeInCurrentQuiz) {
+                    _uiState.value =
+                        (_uiState.value as UIState.Success).copy(showLivesModalBottomSheet = true)
+                }
+            }
+        }
+    }
+
+    fun useLife() {
+        viewModelScope.launch {
+            val currentState = _uiState.value as? UIState.Success ?: return@launch
+            val userResult = fetchUserUseCase.invoke()
+            if (userResult.isSuccess) {
+                val user = userResult.getOrThrow()
+                updateLivesUseCase.invoke(user)
+            }
+            _uiState.value = currentState.copy(
+                availableLives = currentState.availableLives - 1,
+                hasUsedLifeInCurrentQuiz = true,
+                showLivesModalBottomSheet = false
+            )
+            timing()
+        }
+    }
+
+    fun handleSkip(pageIndex: Int, userAnswer: String, navHostController: NavHostController) {
+        viewModelScope.launch {
+            val currentState = _uiState.value as? UIState.Success ?: return@launch
+            _uiState.value = currentState.copy(
+                showLivesModalBottomSheet = false,
+                hasUsedLifeInCurrentQuiz = true
+            )
+            handleIncorrectAnswer(currentState.quiz[pageIndex], userAnswer)
+            incrementIncorrectAnswer(pageIndex, navHostController)
         }
     }
 
@@ -219,21 +280,27 @@ class QuizViewModel(
             _uiState.value = UIState.Loading
             when (val result = googleAuthService.getGoogleIdToken()) {
                 is AppResult.Error -> {
-                    when(result.error) {
+                    when (result.error) {
                         is AppError.NoInternetConnection -> {
-                            _uiState.value = UIState.Error(R.string.no_internet_connection, showToast = true)
+                            _uiState.value =
+                                UIState.Error(R.string.no_internet_connection, showToast = true)
                         }
+
                         is AppError.Network -> {
                             _uiState.value = UIState.Error(R.string.network_error, showToast = true)
                         }
+
                         is AppError.Server -> {
                             _uiState.value = UIState.Error(R.string.server_error, showToast = true)
                         }
+
                         is AppError.ServerDown -> {
                             _uiState.value = UIState.Error(R.string.server_down, showToast = true)
                         }
+
                         else -> {
-                            _uiState.value = UIState.Error(R.string.unexpected_error, showToast = true)
+                            _uiState.value =
+                                UIState.Error(R.string.unexpected_error, showToast = true)
                         }
                     }
                 }
@@ -249,24 +316,32 @@ class QuizViewModel(
         viewModelScope.launch {
             when (val result = authRepository.signInWithGoogleByAnonymouslyAccount(idToken)) {
                 is AppResult.Error -> {
-                    when(result.error) {
+                    when (result.error) {
                         is AppError.NoInternetConnection -> {
-                            _uiState.value = UIState.Error(R.string.no_internet_connection, showToast = true)
+                            _uiState.value =
+                                UIState.Error(R.string.no_internet_connection, showToast = true)
                         }
+
                         is AppError.Network -> {
                             _uiState.value = UIState.Error(R.string.network_error, showToast = true)
                         }
+
                         is AppError.Server -> {
                             _uiState.value = UIState.Error(R.string.server_error, showToast = true)
                         }
+
                         is AppError.ServerDown -> {
                             _uiState.value = UIState.Error(R.string.server_down, showToast = true)
                         }
+
                         is AppError.UserAlreadyExists -> {
-                            _uiState.value = UIState.Error(R.string.user_already_exists, showToast = true)
+                            _uiState.value =
+                                UIState.Error(R.string.user_already_exists, showToast = true)
                         }
+
                         else -> {
-                            _uiState.value = UIState.Error(R.string.unexpected_error, showToast = true)
+                            _uiState.value =
+                                UIState.Error(R.string.unexpected_error, showToast = true)
                         }
                     }
                 }

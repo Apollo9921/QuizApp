@@ -1,6 +1,8 @@
 package com.apollo9921.quizrise.di
 
 import androidx.room.Room
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.work.WorkManager
 import com.apollo9921.quizrise.data.local.database.QuizDatabase
 import com.apollo9921.quizrise.data.network.instance.Instance
@@ -44,10 +46,13 @@ import com.apollo9921.quizrise.domain.usecase.PostUserUseCase
 import com.apollo9921.quizrise.domain.usecase.PostUserAndResultsUseCase
 import com.apollo9921.quizrise.domain.usecase.PostUserAnonymouslyUseCase
 import com.apollo9921.quizrise.domain.usecase.SaveQuizUseCase
+import com.apollo9921.quizrise.domain.usecase.UpdateLivesUseCase
 import com.apollo9921.quizrise.domain.usecase.UpdateNameUseCase
 import com.apollo9921.quizrise.domain.usecase.UpdatePasswordByLinkUseCase
+import com.apollo9921.quizrise.domain.usecase.UpdateStreakUseCase
 import com.apollo9921.quizrise.domain.usecase.UpdateUserSessionUseCase
 import com.apollo9921.quizrise.domain.util.NetworkObserver
+import com.apollo9921.quizrise.presentation.screens.categories.CategoriesViewModel
 import com.apollo9921.quizrise.presentation.screens.deleteAccount.DeleteAccountViewModel
 import com.apollo9921.quizrise.presentation.screens.editUsername.EditUsernameViewModel
 import com.apollo9921.quizrise.presentation.screens.forgotPassword.ForgotPasswordViewModel
@@ -77,11 +82,18 @@ val dispatchersModule = module {
 
 val localModule = module {
     single {
+        val migration1To2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE user_table ADD COLUMN currentStreak INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE user_table ADD COLUMN currentLives INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE user_table ADD COLUMN lastLoginDate INTEGER NOT NULL DEFAULT 0")
+            }
+        }
         Room.databaseBuilder(
             androidContext(),
             QuizDatabase::class.java,
             "quiz_database"
-        ).build()
+        ).addMigrations(migration1To2).build()
     }
     single { get<QuizDatabase>().userDao() }
     single { get<QuizDatabase>().resultsDao() }
@@ -108,7 +120,7 @@ val repositoryModule = module {
 }
 
 val viewModelModule = module {
-    viewModel { QuizViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { QuizViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { ProgressViewModel(get(), get()) }
     viewModel { QuizResultViewModel(get(), get(), get(), get(), get(), get(), get(),get()) }
     viewModel { ProfileViewModel(get(), get(), get(), get(), get(), get()) }
@@ -120,6 +132,7 @@ val viewModelModule = module {
     viewModel { EditUsernameViewModel(get(), get(), get()) }
     viewModel { SettingsScreenViewModel(get(), get(), get()) }
     viewModel { ForgotPasswordViewModel(get()) }
+    viewModel { CategoriesViewModel(get(), get()) }
 }
 
 val useCaseModule = module {
@@ -152,4 +165,6 @@ val useCaseModule = module {
     factory { GetUserLevelRankUseCase(get()) }
     factory { GetMyCategoryRankUseCase(get(), get()) }
     factory { NetworkObserver(androidContext()) }
+    factory { UpdateStreakUseCase(get()) }
+    factory { UpdateLivesUseCase(get()) }
 }
