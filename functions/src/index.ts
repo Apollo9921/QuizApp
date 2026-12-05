@@ -1,3 +1,11 @@
+export {
+  getRestoreRegistrationChallenge,
+  registerRestoreCredential,
+  getRestoreAuthChallenge,
+  verifyRestoreCredential,
+  deleteRestoreCredentials,
+} from "./restoreAuth";
+
 import {onCall} from "firebase-functions/v2/https";
 import {initializeApp} from "firebase-admin/app";
 import {getFirestore} from "firebase-admin/firestore";

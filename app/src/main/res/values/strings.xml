@@ -1,4 +1,10 @@
 <resources>
+    <string name="asset_statements" translatable="false">
+[{
+  \"include\": \"https://apollo9921.github.io/.well-known/assetlinks.json\"
+}]
+    </string>
+
     <string name="app_name" translatable="false">Eureka Guesser</string>
     <string name="onBoard1">Welcome to the Eureka Guesser</string>
     <string name="onBoard2">Answer questions from many categories, from different levels</string>

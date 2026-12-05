@@ -23,3 +23,18 @@
 -dontwarn com.google.android.libraries.identity.googleid.**
 -dontwarn org.slf4j.impl.StaticLoggerBinder
 -dontwarn org.slf4j.impl.**
+
+-keep class androidx.credentials.playservices.CredentialProviderPlayServicesImpl {
+    public <init>(android.content.Context);
+}
+
+-keep class androidx.credentials.RestoreCredential {
+    public <init>(...);
+}
+-keep class androidx.credentials.CreateRestoreCredentialResponse {
+    public <init>(...);
+}
+
+-keepclassmembers class com.google.android.gms.identitycredentials.** {
+    public *;
+}
