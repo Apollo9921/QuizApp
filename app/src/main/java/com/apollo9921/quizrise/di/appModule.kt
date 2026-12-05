@@ -12,6 +12,7 @@ import com.apollo9921.quizrise.data.repository.GoogleAuthServiceImpl
 import com.apollo9921.quizrise.data.repository.GoogleSignInLauncherHolder
 import com.apollo9921.quizrise.data.repository.LeaderboardRepositoryImpl
 import com.apollo9921.quizrise.data.repository.QuizRepositoryImpl
+import com.apollo9921.quizrise.data.repository.RestoreAuthManagerImpl
 import com.apollo9921.quizrise.data.repository.ResultsRepositoryImpl
 import com.apollo9921.quizrise.data.repository.UserRepositoryImpl
 import com.apollo9921.quizrise.domain.repository.AuthRepository
@@ -19,6 +20,7 @@ import com.apollo9921.quizrise.domain.repository.CloudQuizTranslator
 import com.apollo9921.quizrise.domain.repository.GoogleAuthService
 import com.apollo9921.quizrise.domain.repository.LeaderboardRepository
 import com.apollo9921.quizrise.domain.repository.QuizRepository
+import com.apollo9921.quizrise.domain.repository.RestoreAuthManager
 import com.apollo9921.quizrise.domain.repository.ResultsRepository
 import com.apollo9921.quizrise.domain.repository.UserRepository
 import com.apollo9921.quizrise.domain.usecase.CalculateQuizResultUseCase
@@ -117,6 +119,7 @@ val repositoryModule = module {
     single<CloudQuizTranslator> { CloudQuizTranslatorImpl(get()) }
     single<LeaderboardRepository> { LeaderboardRepositoryImpl(get()) }
     single { GoogleSignInLauncherHolder() }
+    single<RestoreAuthManager> { RestoreAuthManagerImpl(androidContext()) }
 }
 
 val viewModelModule = module {
